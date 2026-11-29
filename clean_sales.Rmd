@@ -1,0 +1,66 @@
+> **AI Assistance Declaration**: I used Claude (Sonnet 5.5, Anthropic) to draft and format the README, the R Markdown file and the reflection layout. I verified outputs using the GitHub preview, knitting in RStudio and a comparison with the dplyr README. All final calculations are done by myself. I am responsible for the accuracy and originality of this work.
+
+# Purpose
+
+This document explains `scripts/clean_sales.R`. The script cleans a synthetic sales file and summarises it by product, using base R only.
+
+# Inputs
+
+- `data/sales_data_dirty.csv` with the columns OrderID, Product, Quantity, Price and Customer.
+- Base R only. No extra packages are needed.
+
+# Outputs
+
+- `output/sales_data_clean.csv`, the cleaned orders with a new Revenue column.
+- A summary table of orders, units and revenue for each product.
+
+# Steps
+
+## 1. Load the data
+
+```{r step1}
+raw <- read.csv("data/sales_data_dirty.csv", stringsAsFactors = FALSE)
+str(raw)
+```
+
+## 2. Check the problems
+
+```{r step2}
+# Missing products are blank text, so turn them into NA first
+raw$Product[raw$Product == ""] <- NA
+
+colSums(is.na(raw))
+sum(duplicated(raw))
+sum(raw$Quantity <= 0, na.rm = TRUE)
+```
+
+## 3. Clean the data
+
+```{r step3}
+clean <- raw[!duplicated(raw), ]
+clean <- clean[!is.na(clean$Product) & !is.na(clean$Quantity) & clean$Quantity > 0, ]
+clean$Revenue <- clean$Quantity * clean$Price
+```
+
+## 4. Summarise by product
+
+```{r step4}
+summary_by_product <- aggregate(cbind(TotalUnits = Quantity, TotalRevenue = Revenue) ~ Product,
+                                data = clean, FUN = sum)
+summary_by_product$Orders <- as.vector(table(clean$Product))
+
+summary_by_product
+```
+
+## 5. Save the output
+
+```{r step5}
+dir.create("output", showWarnings = FALSE)
+write.csv(clean, "output/sales_data_clean.csv", row.names = FALSE)
+```
+
+# Notes
+
+- Rows with a missing product or quantity are removed, and so are rows with a quantity of zero or less.
+- Exact duplicate rows are removed before anything else is counted.
+- Very large quantities are kept. They may be real bulk orders, so they should be reviewed, not deleted.
